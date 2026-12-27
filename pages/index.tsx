@@ -173,6 +173,10 @@ function spec(
     ] as Transforms[])
   )
 
+  // If a label doesn't fit directly to the right of the end of its line, try
+  // moving it up or down in small steps (0, 1, ..., 24).
+  const labelOffsets = Array.from({ length: 25 }, (_, i) => i)
+
   return {
     width: plotWidth,
     height: 0.75 * plotWidth,
@@ -318,24 +322,13 @@ function spec(
             size: { signal: "[width, height]" },
             // Avoiding the lines isn't necessary, and makes rendering very slow
             avoidBaseMark: false,
-            // If a label doesn't fit directly to the right of the end of its line,
-            // try moving it up or down by increasing amounts.
             anchor: [
               "right",
-              "top-right",
-              "bottom-right",
-              "top-right",
-              "bottom-right",
-              "top-right",
-              "bottom-right",
-              "top-right",
-              "bottom-right",
-              "top-right",
-              "bottom-right",
-              "top-right",
-              "bottom-right",
+              ...labelOffsets.flatMap(
+                () => ["top-right", "bottom-right"] as const
+              ),
             ],
-            offset: [3, 4, 4, 8, 8, 12, 12, 16, 16, 20, 20, 24, 24],
+            offset: [3, ...labelOffsets.flatMap((d) => [d, d])],
             // The diagonal anchors also move labels to the right. Ignore the x
             // from this transform, so that all labels stay left-aligned.
             // @ts-expect-error vega-typings wrongly requires 7 fields instead of 5
