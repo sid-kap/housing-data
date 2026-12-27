@@ -325,8 +325,6 @@ function spec(
           {
             type: "label",
             size: { signal: "[width, height]" },
-            lineAnchor: "end", // label the last point of each line
-            avoidBaseMark: false, // labels don't need to avoid the lines
             anchor: ["right", "top-right", "bottom-right"],
             // Diagonal offsets are measured along the diagonal, so scale them
             // to make all of the labels start 6px to the right of the point.
