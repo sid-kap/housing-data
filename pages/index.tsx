@@ -310,6 +310,8 @@ function spec(
           {
             type: "label",
             size: { signal: "[width, height]" },
+            // Avoiding the lines isn't necessary, and makes rendering very slow
+            avoidBaseMark: false,
             anchor: ["right", "top-right", "bottom-right"],
             // Diagonal offsets are measured along the diagonal, so scale them
             // to make all of the labels start 6px to the right of the point.
