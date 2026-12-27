@@ -193,14 +193,14 @@ function spec(
     data: [
       { name: "table" },
       { name: "year_buckets", values: makeYearBuckets(grouping) },
-      { name: "binned", source: "table", transform: transforms },
+      { name: "table_binned", source: "table", transform: transforms },
     ],
     usermeta: { embedOptions: { renderer: "svg" } },
     scales: [
       {
         name: "x",
         type: "linear",
-        domain: { data: "binned", field: "binned_year" },
+        domain: { data: "table_binned", field: "binned_year" },
         range: "width",
         zero: false,
       },
@@ -208,7 +208,7 @@ function spec(
         name: "y",
         type: "linear",
         // TODO make this configurable
-        domain: perCapita ? [0, 20] : { data: "binned", field: yField },
+        domain: perCapita ? [0, 20] : { data: "table_binned", field: yField },
         range: "height",
         nice: true,
         zero: true,
@@ -216,7 +216,7 @@ function spec(
       {
         name: "color",
         type: "ordinal",
-        domain: { data: "binned", field: "name", sort: true },
+        domain: { data: "table_binned", field: "name", sort: true },
         range: "category",
       },
     ],
@@ -272,7 +272,11 @@ function spec(
         name: "lines",
         type: "group",
         from: {
-          facet: { name: "place_series", data: "binned", groupby: "name" },
+          facet: {
+            name: "line_data",
+            data: "table_binned",
+            groupby: "name",
+          },
         },
         encode: {
           update: {
@@ -285,7 +289,7 @@ function spec(
             type: "line",
             style: "line",
             clip: true,
-            from: { data: "place_series" },
+            from: { data: "line_data" },
             sort: { field: "datum.binned_year" },
             encode: {
               update: {
@@ -302,7 +306,7 @@ function spec(
         type: "symbol",
         style: "point",
         clip: true,
-        from: { data: "binned" },
+        from: { data: "table_binned" },
         encode: {
           update: {
             x: { scale: "x", field: "binned_year" },
