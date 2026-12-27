@@ -183,12 +183,6 @@ function spec(
     }`,
   }
 
-  // Upward shifts (in pixels) to try when a label doesn't fit at its ideal position.
-  const labelShifts = Array.from(
-    { length: Math.ceil(0.75 * plotWidth) },
-    (_, i) => i
-  )
-
   return {
     width: plotWidth,
     height: 0.75 * plotWidth,
@@ -335,52 +329,25 @@ function spec(
         from: { data: "points" },
         encode: { update: { x, y, fill: color, tooltip } },
       },
-      // Invisible text at each label's ideal position, next to the last point.
-      // It anchors the visible labels below, and since it doesn't depend on
-      // their layout, it lets autosize reserve space for them on the right.
       {
-        name: "label_anchors",
         type: "text",
         from: { data: "last_points" },
-        interactive: false,
-        aria: false,
         encode: {
           update: {
-            x: { ...x, offset: 6 },
+            x,
             // Keep labels of places that are above the top of the plot in view
             y: { signal: "max(0, scale('y', datum.y_value))" },
             text: { field: "name" },
-            align: { value: "left" },
-            baseline: { value: "middle" },
-            opacity: { value: 0 },
-          },
-        },
-      },
-      {
-        type: "text",
-        from: { data: "label_anchors" },
-        encode: {
-          update: {
-            text: { field: "text" },
-            fill: { scale: "color", field: "datum.name" },
+            fill: color,
           },
         },
         transform: [
           {
             type: "label",
-            // The label transform skips labels whose anchor starts outside of
-            // this size, so include the strip where our anchors start.
-            size: { signal: "[width + 20, height]" },
-            // Place labels from bottom to top, moving each one up until it's
-            // clear of those below it. This keeps labels in the same vertical
-            // order as their points, and off of the x-axis.
-            sort: { field: "datum.y", order: "descending" },
-            // "bottom" with a negative offset is inside the anchor's bottom
-            // edge, so increasingly negative offsets slide the label upward.
-            anchor: ["middle", ...labelShifts.map(() => "bottom" as const)],
-            offset: [0, ...labelShifts.map((shift) => -(shift + 1))],
+            size: { signal: "[width, height]" },
+            anchor: ["right", "top-right", "bottom-right"],
+            offset: [6],
             padding: null, // let labels extend past the edge of the plot
-            avoidBaseMark: false,
           },
         ],
       },
