@@ -215,7 +215,7 @@ function spec(
         name: "x",
         type: "linear",
         domain: { data: "binned", field: "binned_year" },
-        range: [0, { signal: "width" }],
+        range: "width",
         nice: false,
         zero: false,
       },
@@ -224,7 +224,7 @@ function spec(
         type: "linear",
         // TODO make this configurable
         domain: perCapita ? [0, 20] : { data: "binned", field: yField },
-        range: [{ signal: "height" }, 0],
+        range: "height",
         nice: !perCapita,
         zero: true,
       },
