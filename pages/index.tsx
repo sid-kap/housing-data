@@ -110,7 +110,7 @@ expressionFunction("yearFormat", function (datum, _) {
   return datum.toString()
 })
 
-function makeSpec(
+function spec(
   width: number,
   perCapita: boolean,
   preferHcdData: boolean,
@@ -590,7 +590,7 @@ export default function Home(): JSX.Element {
           <ContainerDimensions>
             {({ width }) => (
               <Vega
-                spec={makeSpec(
+                spec={spec(
                   width,
                   perCapita,
                   preferHcdData,
