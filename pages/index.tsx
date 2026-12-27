@@ -4,10 +4,8 @@ import { useMediaQuery } from "@react-hook/media-query"
 import { OrderedMap } from "immutable"
 import ContainerDimensions from "react-container-dimensions"
 import { useQueries } from "react-query"
-import { VegaLite } from "react-vega"
-import { expressionFunction } from "vega"
-import { TopLevelSpec } from "vega-lite"
-import { Transform } from "vega-lite/src/transform"
+import { Vega } from "react-vega"
+import { Spec, Transforms, expressionFunction } from "vega"
 
 import { makeMetroOptions } from "lib/MetroPlots"
 import MultiSelect from "lib/MultiSelect"
@@ -119,55 +117,65 @@ function spec(
   preferHcdData: boolean,
   grouping: string,
   isWide: boolean
-): TopLevelSpec {
+): Spec {
   const plotWidth = Math.min(width * 0.92, 936)
 
   const yField = perCapita ? "total_units_per_capita_per_1000" : "total_units"
   const yTitle = perCapita
     ? "Units permitted per 1000 residents per year"
     : "Units permitted per year"
+  const yFormat = perCapita ? ",.1f" : ",.0f"
 
-  const transforms: Transform[] = []
+  const yearFormatFn = {
+    five_years: "yearRangeAllFormat",
+    none: "yearFormat",
+  }[grouping]
+
+  const transforms: Transforms[] = []
   if (preferHcdData) {
     // We don't have value data in the HCD dataset, so only do the substitution for buildings and units.
     for (const type of ["bldgs", "units"]) {
       for (const suffix of ["", "_per_capita"]) {
         const prefix = `total_${type}`
         transforms.push({
-          calculate: `datum['${prefix}_hcd${suffix}'] || datum['${prefix}${suffix}'] || 0`,
+          type: "formula",
+          expr: `datum['${prefix}_hcd${suffix}'] || datum['${prefix}${suffix}'] || 0`,
           as: `${prefix}${suffix}`,
         })
       }
     }
   }
   transforms.push(
-    ...[
+    ...([
       {
-        calculate: "1000 * datum['total_units_per_capita']",
+        type: "formula",
+        expr: "1000 * datum['total_units_per_capita']",
         as: "total_units_per_capita_per_1000",
       },
       // Look up "binned_year" for each year.
       // i.e. if grouping == "five_years", the middle year of the 5-year range,
       // if grouping == "none", the year itself.
       {
-        lookup: "year",
-        from: {
-          data: {
-            values: makeYearBuckets(grouping),
-            format: {
-              parse: {
-                year: "number",
-                binned_year: "number",
-              },
-            },
-          },
-          key: "year",
-          fields: ["binned_year"],
-        },
+        type: "lookup",
+        from: "year_buckets",
+        key: "year",
+        fields: ["year"],
+        values: ["binned_year"],
         default: MAX_YEAR,
       },
-    ]
+      {
+        type: "aggregate",
+        groupby: ["name", "binned_year"],
+        ops: ["mean"],
+        fields: [yField],
+        as: [yField],
+      },
+    ] as Transforms[])
   )
+
+  // If a label doesn't fit directly to the right of the end of its line, try
+  // moving it up or down in small steps (0, 1, ..., 24).
+  const labelOffsets = Array.from({ length: 25 }, (_, i) => i)
 
   return {
     width: plotWidth,
@@ -176,76 +184,160 @@ function spec(
       type: "fit",
       contains: "padding",
     },
-    transform: transforms,
-    encoding: {
-      x: {
-        field: "binned_year",
-        type: "quantitative",
-        axis: {
-          title: "Year",
-          grid: false,
-          formatType: {
-            five_years: "yearRangeAllFormat",
-            none: "yearFormat",
-          }[grouping],
-          values: getYearTickValues(grouping),
-          labelOverlap: isWide ? "greedy" : false,
-          labelAngle: isWide ? 0 : 45,
-        },
-        scale: { nice: false },
-      },
-      y: {
-        field: yField,
-        type: "quantitative",
-        aggregate: "mean",
-        axis: {
-          title: yTitle,
-          titleFontSize: 13,
-          labelFontSize: 14,
-          titleAngle: 0,
-          titleX: -50,
-          titleY: -13,
-          titleAlign: "left",
-          tickCount: perCapita ? 10 : null,
-        },
-        scale: {
-          domain: perCapita ? [0, 20] : null, // TODO make this configurable
-        },
-      },
-      color: { field: "name", type: "nominal", legend: null },
-    },
-    data: { name: "table" }, // note: vega-lite data attribute is a plain object instead of an array
+    background: "white",
+    padding: 5,
+    style: "cell",
+    data: [
+      { name: "table" },
+      { name: "year_buckets", values: makeYearBuckets(grouping) },
+      { name: "table_binned", source: "table", transform: transforms },
+    ],
     usermeta: { embedOptions: { renderer: "svg" } },
-    layer: [
+    scales: [
       {
-        mark: {
-          type: "line",
-          clip: true,
-          point: true,
-          tooltip: true,
-        },
-        encoding: {
-          x: { field: "binned_year" },
-          y: { field: yField },
-        },
+        name: "x",
+        type: "linear",
+        domain: { data: "table_binned", field: "binned_year" },
+        range: "width",
+        zero: false,
       },
       {
-        mark: "text",
-        encoding: {
-          x: { aggregate: "max", field: "binned_year" },
-          y: { aggregate: { argmax: "binned_year" }, field: yField },
-          text: { aggregate: { argmax: "binned_year" }, field: "name" },
+        name: "y",
+        type: "linear",
+        // TODO make this configurable
+        domain: perCapita ? [0, 20] : { data: "table_binned", field: yField },
+        range: "height",
+        nice: true,
+      },
+      {
+        name: "color",
+        type: "ordinal",
+        domain: { data: "table_binned", field: "name", sort: true },
+        range: "category",
+      },
+    ],
+    axes: [
+      // Listed first so that the grid line at 0 is drawn under the x-axis
+      {
+        scale: "y",
+        orient: "left",
+        title: yTitle,
+        grid: true,
+        titleFontSize: 13,
+        labelFontSize: 14,
+        labelOverlap: true,
+        titleAngle: 0,
+        titleX: -50,
+        titleY: -13,
+        titleAlign: "left",
+      },
+      {
+        scale: "x",
+        orient: "bottom",
+        title: "Year",
+        values: getYearTickValues(grouping),
+        labelOverlap: isWide ? "greedy" : false,
+        labelAngle: isWide ? 0 : 45,
+        labelAlign: isWide ? undefined : "left",
+        labelFlush: true,
+        encode: {
+          labels: {
+            update: { text: { signal: `${yearFormatFn}(datum.value)` } },
+          },
         },
       },
     ],
-    config: {
-      customFormatTypes: true,
-      text: {
-        align: "left",
-        dx: 3,
-        dy: 1,
+    marks: [
+      {
+        name: "lines",
+        type: "group",
+        from: {
+          facet: {
+            name: "line_data",
+            data: "table_binned",
+            groupby: "name",
+            aggregate: {
+              fields: ["binned_year"],
+              ops: ["max"],
+              as: ["last_year"],
+            },
+          },
+        },
+        encode: {
+          update: {
+            width: { field: { group: "width" } },
+            height: { field: { group: "height" } },
+          },
+        },
+        marks: [
+          {
+            type: "line",
+            clip: true,
+            from: { data: "line_data" },
+            sort: { field: "datum.binned_year" },
+            encode: {
+              update: {
+                x: { scale: "x", field: "binned_year" },
+                y: { scale: "y", field: yField },
+                stroke: { scale: "color", field: "name" },
+              },
+            },
+          },
+        ],
       },
-    },
+      {
+        type: "symbol",
+        style: "point",
+        clip: true,
+        from: { data: "table_binned" },
+        encode: {
+          update: {
+            x: { scale: "x", field: "binned_year" },
+            y: { scale: "y", field: yField },
+            fill: { scale: "color", field: "name" },
+            tooltip: {
+              signal: `{
+                "Name": datum.name,
+                "Year": ${yearFormatFn}(datum.binned_year),
+                "${yTitle}": format(datum.${yField}, "${yFormat}")
+              }`,
+            },
+          },
+        },
+      },
+      {
+        type: "text",
+        from: { data: "lines" },
+        encode: {
+          update: {
+            x: { scale: "x", field: "datum.last_year", offset: 3 },
+            text: { field: "datum.name" },
+            fill: { scale: "color", field: "datum.name" },
+            dy: { value: 1 },
+          },
+        },
+        transform: [
+          {
+            type: "label",
+            size: { signal: "[width, height]" },
+            // Avoiding the lines isn't necessary, and makes rendering very slow
+            avoidBaseMark: false,
+            anchor: [
+              "right",
+              ...labelOffsets.flatMap(
+                () => ["top-right", "bottom-right"] as const
+              ),
+            ],
+            offset: [3, ...labelOffsets.flatMap((d) => [d, d])],
+            // The diagonal anchors also move labels to the right. Ignore the x
+            // from this transform, so that all labels stay left-aligned.
+            // @ts-expect-error vega-typings wrongly requires 7 fields instead of 5
+            as: ["unused_x", "y", "opacity", "align", "baseline"],
+            padding: null, // let labels extend past the edge of the plot
+          },
+        ],
+      },
+    ],
   }
 }
 
@@ -454,7 +546,7 @@ export default function Home(): JSX.Element {
         <div className="w-full flex flex-row">
           <ContainerDimensions>
             {({ width, height }) => (
-              <VegaLite
+              <Vega
                 spec={spec(
                   width,
                   height,
