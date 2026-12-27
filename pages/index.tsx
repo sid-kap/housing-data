@@ -172,9 +172,6 @@ function spec(
     ] as Transforms[])
   )
 
-  const color = { scale: "color", field: "name" }
-  const x = { scale: "x", field: "binned_year" }
-  const y = { scale: "y", field: "y_value" }
   const tooltip = {
     signal: `{
       "binned_year": ${yearFormatFn}(datum.binned_year),
@@ -312,9 +309,9 @@ function spec(
             sort: { field: "datum.binned_year" },
             encode: {
               update: {
-                x,
-                y,
-                stroke: color,
+                x: { scale: "x", field: "binned_year" },
+                y: { scale: "y", field: "y_value" },
+                stroke: { scale: "color", field: "name" },
                 defined: { signal: "isValid(datum.y_value)" },
                 tooltip,
               },
@@ -327,17 +324,24 @@ function spec(
         style: "point",
         clip: true,
         from: { data: "points" },
-        encode: { update: { x, y, fill: color, tooltip } },
+        encode: {
+          update: {
+            x: { scale: "x", field: "binned_year" },
+            y: { scale: "y", field: "y_value" },
+            fill: { scale: "color", field: "name" },
+            tooltip,
+          },
+        },
       },
       {
         type: "text",
         from: { data: "last_points" },
         encode: {
           update: {
-            x,
-            y,
+            x: { scale: "x", field: "binned_year" },
+            y: { scale: "y", field: "y_value" },
             text: { field: "name" },
-            fill: color,
+            fill: { scale: "color", field: "name" },
           },
         },
         transform: [
