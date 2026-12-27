@@ -193,7 +193,6 @@ function spec(
     background: "white",
     padding: 5,
     style: "cell",
-    usermeta: { embedOptions: { renderer: "svg" } },
     data: [
       { name: "table" },
       { name: "year_buckets", values: makeYearBuckets(grouping) },
@@ -218,6 +217,7 @@ function spec(
         ],
       },
     ],
+    usermeta: { embedOptions: { renderer: "svg" } },
     scales: [
       {
         name: "x",
