@@ -194,20 +194,6 @@ function spec(
       { name: "table" },
       { name: "year_buckets", values: makeYearBuckets(grouping) },
       { name: "binned", source: "table", transform: transforms },
-      {
-        name: "last_points",
-        source: "binned",
-        transform: [
-          {
-            type: "window",
-            groupby: ["name"],
-            sort: { field: "binned_year", order: "descending" },
-            ops: ["row_number"],
-            as: ["rank"],
-          },
-          { type: "filter", expr: "datum.rank === 1" },
-        ],
-      },
     ],
     usermeta: { embedOptions: { renderer: "svg" } },
     scales: [
@@ -283,6 +269,7 @@ function spec(
     ],
     marks: [
       {
+        name: "lines",
         type: "group",
         from: {
           facet: { name: "place_series", data: "binned", groupby: "name" },
@@ -327,19 +314,19 @@ function spec(
       },
       {
         type: "text",
-        from: { data: "last_points" },
+        from: { data: "lines" },
         encode: {
           update: {
-            x: { scale: "x", field: "binned_year" },
-            y: { scale: "y", field: yField },
-            text: { field: "name" },
-            fill: { scale: "color", field: "name" },
+            text: { field: "datum.name" },
+            fill: { scale: "color", field: "datum.name" },
           },
         },
         transform: [
           {
             type: "label",
             size: { signal: "[width, height]" },
+            lineAnchor: "end", // label the last point of each line
+            avoidBaseMark: false, // labels don't need to avoid the lines
             anchor: ["right", "top-right", "bottom-right"],
             // Diagonal offsets are measured along the diagonal, so scale them
             // to make all of the labels start 6px to the right of the point.
