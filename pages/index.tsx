@@ -174,9 +174,9 @@ function spec(
 
   const tooltip = {
     signal: `{
-      "binned_year": ${yearFormatFn}(datum.binned_year),
-      "Mean of ${yField}": format(datum.y_value, ""),
-      "name": datum.name
+      "Name": datum.name,
+      "Year": ${yearFormatFn}(datum.binned_year),
+      "${yTitle}": format(datum.y_value, "${perCapita ? ",.1f" : ",.0f"}")
     }`,
   }
 
