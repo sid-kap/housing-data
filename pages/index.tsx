@@ -146,29 +146,31 @@ function spec(
     }
   }
   transforms.push(
-    {
-      type: "formula",
-      expr: "1000 * datum['total_units_per_capita']",
-      as: "total_units_per_capita_per_1000",
-    },
-    // Look up "binned_year" for each year.
-    // i.e. if grouping == "five_years", the middle year of the 5-year range,
-    // if grouping == "none", the year itself.
-    {
-      type: "lookup",
-      from: "year_buckets",
-      key: "year",
-      fields: ["year"],
-      values: ["binned_year"],
-      default: MAX_YEAR,
-    },
-    {
-      type: "aggregate",
-      groupby: ["name", "binned_year"],
-      ops: ["mean"],
-      fields: [yField],
-      as: ["y_value"],
-    }
+    ...([
+      {
+        type: "formula",
+        expr: "1000 * datum['total_units_per_capita']",
+        as: "total_units_per_capita_per_1000",
+      },
+      // Look up "binned_year" for each year.
+      // i.e. if grouping == "five_years", the middle year of the 5-year range,
+      // if grouping == "none", the year itself.
+      {
+        type: "lookup",
+        from: "year_buckets",
+        key: "year",
+        fields: ["year"],
+        values: ["binned_year"],
+        default: MAX_YEAR,
+      },
+      {
+        type: "aggregate",
+        groupby: ["name", "binned_year"],
+        ops: ["mean"],
+        fields: [yField],
+        as: ["y_value"],
+      },
+    ] as Transforms[])
   )
 
   const color = { scale: "color", field: "name" }
@@ -191,7 +193,10 @@ function spec(
   return {
     width: plotWidth,
     height: 0.75 * plotWidth,
-    autosize: { type: "fit", contains: "padding" },
+    autosize: {
+      type: "fit",
+      contains: "padding",
+    },
     background: "white",
     padding: 5,
     style: "cell",
