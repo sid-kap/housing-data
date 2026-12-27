@@ -346,7 +346,9 @@ function spec(
             type: "label",
             size: { signal: "[width, height]" },
             anchor: ["right", "top-right", "bottom-right"],
-            offset: [6],
+            // Diagonal offsets are measured along the diagonal, so scale them
+            // to make all of the labels start 6px to the right of the point.
+            offset: [6, 6 * Math.SQRT2, 6 * Math.SQRT2],
             padding: null, // let labels extend past the edge of the plot
           },
         ],
