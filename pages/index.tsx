@@ -216,7 +216,6 @@ function spec(
         type: "linear",
         domain: { data: "binned", field: "binned_year" },
         range: "width",
-        nice: false,
         zero: false,
       },
       {
