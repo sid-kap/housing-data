@@ -186,7 +186,6 @@ function makeSpec(
   const labelShifts = Array.from({ length: Math.ceil(plotHeight) }, (_, i) => i)
 
   return {
-    $schema: "https://vega.github.io/schema/vega/v5.json",
     width: plotWidth,
     height: plotHeight,
     autosize: { type: "fit", contains: "padding" },
