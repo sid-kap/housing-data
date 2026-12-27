@@ -112,13 +112,13 @@ expressionFunction("yearFormat", function (datum, _) {
 
 function spec(
   width: number,
+  height: number,
   perCapita: boolean,
   preferHcdData: boolean,
   grouping: string,
   isWide: boolean
 ): Spec {
   const plotWidth = Math.min(width * 0.92, 936)
-  const plotHeight = 0.75 * plotWidth
 
   const yField = perCapita ? "total_units_per_capita_per_1000" : "total_units"
   const yTitle = perCapita
@@ -183,11 +183,14 @@ function spec(
   }
 
   // Upward shifts (in pixels) to try when a label doesn't fit at its ideal position.
-  const labelShifts = Array.from({ length: Math.ceil(plotHeight) }, (_, i) => i)
+  const labelShifts = Array.from(
+    { length: Math.ceil(0.75 * plotWidth) },
+    (_, i) => i
+  )
 
   return {
     width: plotWidth,
-    height: plotHeight,
+    height: 0.75 * plotWidth,
     autosize: { type: "fit", contains: "padding" },
     background: "white",
     padding: 5,
@@ -588,10 +591,11 @@ export default function Home(): JSX.Element {
 
         <div className="w-full flex flex-row">
           <ContainerDimensions>
-            {({ width }) => (
+            {({ width, height }) => (
               <Vega
                 spec={spec(
                   width,
+                  height,
                   perCapita,
                   preferHcdData,
                   grouping,
