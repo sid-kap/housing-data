@@ -225,7 +225,7 @@ function spec(
         // TODO make this configurable
         domain: perCapita ? [0, 20] : { data: "binned", field: yField },
         range: "height",
-        nice: !perCapita,
+        nice: true,
         zero: true,
       },
       {
