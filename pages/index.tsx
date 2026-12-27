@@ -258,8 +258,7 @@ function spec(
         labelOverlap: isWide ? "greedy" : false,
         labelAngle: isWide ? 0 : 45,
         labelAlign: isWide ? undefined : "left",
-        labelBaseline: "top",
-        labelFlush: isWide,
+        labelFlush: true,
         encode: {
           labels: {
             update: { text: { signal: `${yearFormatFn}(datum.value)` } },
