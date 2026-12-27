@@ -213,24 +213,24 @@ function spec(
       },
     ],
     axes: [
-      // Grid lines only
+      // Listed first so that the grid line at 0 is drawn under the x-axis
       {
         scale: "y",
         orient: "left",
-        gridScale: "x",
+        title: yTitle,
         grid: true,
-        domain: false,
-        labels: false,
-        ticks: false,
-        aria: false,
-        maxExtent: 0,
-        minExtent: 0,
+        titleFontSize: 13,
+        labelFontSize: 14,
+        labelOverlap: true,
+        titleAngle: 0,
+        titleX: -50,
+        titleY: -13,
+        titleAlign: "left",
       },
       {
         scale: "x",
         orient: "bottom",
         title: "Year",
-        grid: false,
         values: getYearTickValues(grouping),
         labelOverlap: isWide ? "greedy" : false,
         labelAngle: isWide ? 0 : 45,
@@ -241,19 +241,6 @@ function spec(
             update: { text: { signal: `${yearFormatFn}(datum.value)` } },
           },
         },
-      },
-      {
-        scale: "y",
-        orient: "left",
-        title: yTitle,
-        grid: false,
-        titleFontSize: 13,
-        labelFontSize: 14,
-        labelOverlap: true,
-        titleAngle: 0,
-        titleX: -50,
-        titleY: -13,
-        titleAlign: "left",
       },
     ],
     marks: [
@@ -276,7 +263,6 @@ function spec(
         marks: [
           {
             type: "line",
-            style: "line",
             clip: true,
             from: { data: "line_data" },
             sort: { field: "datum.binned_year" },
