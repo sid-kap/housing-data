@@ -124,6 +124,7 @@ function spec(
   const yTitle = perCapita
     ? "Units permitted per 1000 residents per year"
     : "Units permitted per year"
+  const yFormat = perCapita ? ",.1f" : ",.0f"
 
   const yearFormatFn = {
     five_years: "yearRangeAllFormat",
@@ -303,9 +304,7 @@ function spec(
               signal: `{
                 "Name": datum.name,
                 "Year": ${yearFormatFn}(datum.binned_year),
-                "${yTitle}": format(datum.${yField}, "${
-                perCapita ? ",.1f" : ",.0f"
-              }")
+                "${yTitle}": format(datum.${yField}, "${yFormat}")
               }`,
             },
           },
@@ -318,6 +317,7 @@ function spec(
           update: {
             text: { field: "datum.name" },
             fill: { scale: "color", field: "datum.name" },
+            dy: { value: 1 },
           },
         },
         transform: [
