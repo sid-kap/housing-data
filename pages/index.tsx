@@ -195,13 +195,8 @@ function spec(
       { name: "year_buckets", values: makeYearBuckets(grouping) },
       { name: "binned", source: "table", transform: transforms },
       {
-        name: "points",
-        source: "binned",
-        transform: [{ type: "filter", expr: `isValid(datum.${yField})` }],
-      },
-      {
         name: "last_points",
-        source: "points",
+        source: "binned",
         transform: [
           {
             type: "window",
@@ -228,7 +223,7 @@ function spec(
         name: "y",
         type: "linear",
         // TODO make this configurable
-        domain: perCapita ? [0, 20] : { data: "points", field: yField },
+        domain: perCapita ? [0, 20] : { data: "binned", field: yField },
         range: [{ signal: "height" }, 0],
         nice: !perCapita,
         zero: true,
@@ -312,7 +307,6 @@ function spec(
                 x: { scale: "x", field: "binned_year" },
                 y: { scale: "y", field: yField },
                 stroke: { scale: "color", field: "name" },
-                defined: { signal: `isValid(datum.${yField})` },
                 tooltip,
               },
             },
@@ -323,7 +317,7 @@ function spec(
         type: "symbol",
         style: "point",
         clip: true,
-        from: { data: "points" },
+        from: { data: "binned" },
         encode: {
           update: {
             x: { scale: "x", field: "binned_year" },
