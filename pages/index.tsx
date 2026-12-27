@@ -172,14 +172,6 @@ function spec(
     ] as Transforms[])
   )
 
-  const tooltip = {
-    signal: `{
-      "Name": datum.name,
-      "Year": ${yearFormatFn}(datum.binned_year),
-      "${yTitle}": format(datum.${yField}, "${perCapita ? ",.1f" : ",.0f"}")
-    }`,
-  }
-
   return {
     width: plotWidth,
     height: 0.75 * plotWidth,
@@ -292,7 +284,6 @@ function spec(
                 x: { scale: "x", field: "binned_year" },
                 y: { scale: "y", field: yField },
                 stroke: { scale: "color", field: "name" },
-                tooltip,
               },
             },
           },
@@ -308,7 +299,15 @@ function spec(
             x: { scale: "x", field: "binned_year" },
             y: { scale: "y", field: yField },
             fill: { scale: "color", field: "name" },
-            tooltip,
+            tooltip: {
+              signal: `{
+                "Name": datum.name,
+                "Year": ${yearFormatFn}(datum.binned_year),
+                "${yTitle}": format(datum.${yField}, "${
+                perCapita ? ",.1f" : ",.0f"
+              }")
+              }`,
+            },
           },
         },
       },
