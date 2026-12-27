@@ -167,7 +167,7 @@ function spec(
         groupby: ["name", "binned_year"],
         ops: ["mean"],
         fields: [yField],
-        as: ["y_value"],
+        as: [yField],
       },
     ] as Transforms[])
   )
@@ -176,7 +176,7 @@ function spec(
     signal: `{
       "Name": datum.name,
       "Year": ${yearFormatFn}(datum.binned_year),
-      "${yTitle}": format(datum.y_value, "${perCapita ? ",.1f" : ",.0f"}")
+      "${yTitle}": format(datum.${yField}, "${perCapita ? ",.1f" : ",.0f"}")
     }`,
   }
 
@@ -197,7 +197,7 @@ function spec(
       {
         name: "points",
         source: "binned",
-        transform: [{ type: "filter", expr: "isValid(datum.y_value)" }],
+        transform: [{ type: "filter", expr: `isValid(datum.${yField})` }],
       },
       {
         name: "last_points",
@@ -228,7 +228,7 @@ function spec(
         name: "y",
         type: "linear",
         // TODO make this configurable
-        domain: perCapita ? [0, 20] : { data: "points", field: "y_value" },
+        domain: perCapita ? [0, 20] : { data: "points", field: yField },
         range: [{ signal: "height" }, 0],
         nice: !perCapita,
         zero: true,
@@ -310,9 +310,9 @@ function spec(
             encode: {
               update: {
                 x: { scale: "x", field: "binned_year" },
-                y: { scale: "y", field: "y_value" },
+                y: { scale: "y", field: yField },
                 stroke: { scale: "color", field: "name" },
-                defined: { signal: "isValid(datum.y_value)" },
+                defined: { signal: `isValid(datum.${yField})` },
                 tooltip,
               },
             },
@@ -327,7 +327,7 @@ function spec(
         encode: {
           update: {
             x: { scale: "x", field: "binned_year" },
-            y: { scale: "y", field: "y_value" },
+            y: { scale: "y", field: yField },
             fill: { scale: "color", field: "name" },
             tooltip,
           },
@@ -339,7 +339,7 @@ function spec(
         encode: {
           update: {
             x: { scale: "x", field: "binned_year" },
-            y: { scale: "y", field: "y_value" },
+            y: { scale: "y", field: yField },
             text: { field: "name" },
             fill: { scale: "color", field: "name" },
           },
