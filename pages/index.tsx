@@ -139,7 +139,7 @@ function spec(
         const prefix = `total_${type}`
         transforms.push({
           type: "formula",
-          expr: `datum['${prefix}_hcd${suffix}'] || datum['${prefix}${suffix}'] || 0`,
+          expr: `datum['${prefix}_hcd${suffix}'] || datum['${prefix}${suffix}']`,
           as: `${prefix}${suffix}`,
         })
       }
@@ -149,7 +149,7 @@ function spec(
     ...([
       {
         type: "formula",
-        expr: "1000 * datum['total_units_per_capita']",
+        expr: "isValid(datum['total_units_per_capita']) ? 1000 * datum['total_units_per_capita'] : null",
         as: "total_units_per_capita_per_1000",
       },
       // Look up "binned_year" for each year.
@@ -169,6 +169,11 @@ function spec(
         ops: ["mean"],
         fields: [yField],
         as: [yField],
+      },
+      // Drop nulls
+      {
+        type: "filter",
+        expr: `isValid(datum['${yField}'])`,
       },
     ] as Transforms[])
   )
