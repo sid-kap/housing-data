@@ -231,7 +231,7 @@ function spec(
         orient: "bottom",
         title: "Year",
         grid: false,
-        values: getYearTickValues(grouping) ?? undefined,
+        values: getYearTickValues(grouping),
         labelOverlap: isWide ? "greedy" : false,
         labelAngle: isWide ? 0 : 45,
         labelAlign: isWide ? undefined : "left",
