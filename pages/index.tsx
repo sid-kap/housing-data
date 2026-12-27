@@ -124,7 +124,6 @@ function spec(
   const yTitle = perCapita
     ? "Units permitted per 1000 residents per year"
     : "Units permitted per year"
-  const yTickCount = perCapita ? 10 : { signal: "ceil(height / 40)" }
 
   const yearFormatFn = {
     five_years: "yearRangeAllFormat",
@@ -257,7 +256,6 @@ function spec(
         orient: "left",
         gridScale: "x",
         grid: true,
-        tickCount: yTickCount,
         domain: false,
         labels: false,
         ticks: false,
@@ -272,7 +270,6 @@ function spec(
         title: "Year",
         grid: false,
         values: getYearTickValues(grouping) ?? undefined,
-        tickCount: { signal: "ceil(width / 40)" },
         labelOverlap: isWide ? "greedy" : false,
         labelAngle: isWide ? 0 : 45,
         labelAlign: isWide ? undefined : "left",
@@ -290,7 +287,6 @@ function spec(
         orient: "left",
         title: yTitle,
         grid: false,
-        tickCount: yTickCount,
         titleFontSize: 13,
         labelFontSize: 14,
         labelOverlap: true,
