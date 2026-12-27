@@ -335,8 +335,7 @@ function spec(
         encode: {
           update: {
             x,
-            // Keep labels of places that are above the top of the plot in view
-            y: { signal: "max(0, scale('y', datum.y_value))" },
+            y,
             text: { field: "name" },
             fill: color,
           },
