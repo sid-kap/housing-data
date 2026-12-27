@@ -314,8 +314,8 @@ function spec(
             avoidBaseMark: false,
             anchor: ["right", "top-right", "bottom-right"],
             // Diagonal offsets are measured along the diagonal, so scale them
-            // to make all of the labels start 6px to the right of the point.
-            offset: [6, 6 * Math.SQRT2, 6 * Math.SQRT2],
+            // to make all of the labels start 3px to the right of the point.
+            offset: [3, 3 * Math.SQRT2, 3 * Math.SQRT2],
             padding: null, // let labels extend past the edge of the plot
           },
         ],
