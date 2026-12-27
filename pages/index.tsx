@@ -232,7 +232,6 @@ function spec(
         aria: false,
         maxExtent: 0,
         minExtent: 0,
-        zindex: 0,
       },
       {
         scale: "x",
@@ -249,7 +248,6 @@ function spec(
             update: { text: { signal: `${yearFormatFn}(datum.value)` } },
           },
         },
-        zindex: 0,
       },
       {
         scale: "y",
@@ -263,7 +261,6 @@ function spec(
         titleX: -50,
         titleY: -13,
         titleAlign: "left",
-        zindex: 0,
       },
     ],
     marks: [
