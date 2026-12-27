@@ -211,7 +211,6 @@ function spec(
         domain: perCapita ? [0, 20] : { data: "table_binned", field: yField },
         range: "height",
         nice: true,
-        zero: true,
       },
       {
         name: "color",
