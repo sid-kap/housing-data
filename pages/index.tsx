@@ -252,6 +252,11 @@ function spec(
             name: "line_data",
             data: "table_binned",
             groupby: "name",
+            aggregate: {
+              fields: ["binned_year"],
+              ops: ["max"],
+              as: ["last_year"],
+            },
           },
         },
         encode: {
@@ -301,6 +306,7 @@ function spec(
         from: { data: "lines" },
         encode: {
           update: {
+            x: { scale: "x", field: "datum.last_year", offset: 3 },
             text: { field: "datum.name" },
             fill: { scale: "color", field: "datum.name" },
             dy: { value: 1 },
@@ -312,23 +318,28 @@ function spec(
             size: { signal: "[width, height]" },
             // Avoiding the lines isn't necessary, and makes rendering very slow
             avoidBaseMark: false,
-            // Try 3px to the right of the point first, then diagonal positions
-            // that are 3px and 6px away horizontally. (Diagonal offsets are
-            // measured along the diagonal, hence the SQRT2.)
+            // If a label doesn't fit directly to the right of the end of its line,
+            // try moving it up or down by increasing amounts.
             anchor: [
               "right",
               "top-right",
               "bottom-right",
               "top-right",
               "bottom-right",
+              "top-right",
+              "bottom-right",
+              "top-right",
+              "bottom-right",
+              "top-right",
+              "bottom-right",
+              "top-right",
+              "bottom-right",
             ],
-            offset: [
-              3,
-              3 * Math.SQRT2,
-              3 * Math.SQRT2,
-              6 * Math.SQRT2,
-              6 * Math.SQRT2,
-            ],
+            offset: [3, 4, 4, 8, 8, 12, 12, 16, 16, 20, 20, 24, 24],
+            // The diagonal anchors also move labels to the right. Ignore the x
+            // from this transform, so that all labels stay left-aligned.
+            // @ts-expect-error vega-typings wrongly requires 7 fields instead of 5
+            as: ["unused_x", "y", "opacity", "align", "baseline"],
             padding: null, // let labels extend past the edge of the plot
           },
         ],
