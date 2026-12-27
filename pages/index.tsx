@@ -4,10 +4,8 @@ import { useMediaQuery } from "@react-hook/media-query"
 import { OrderedMap } from "immutable"
 import ContainerDimensions from "react-container-dimensions"
 import { useQueries } from "react-query"
-import { VegaLite } from "react-vega"
-import { expressionFunction } from "vega"
-import { TopLevelSpec } from "vega-lite"
-import { Transform } from "vega-lite/src/transform"
+import { Vega } from "react-vega"
+import { Spec, Transforms, expressionFunction } from "vega"
 
 import { makeMetroOptions } from "lib/MetroPlots"
 import MultiSelect from "lib/MultiSelect"
@@ -112,140 +110,278 @@ expressionFunction("yearFormat", function (datum, _) {
   return datum.toString()
 })
 
-function spec(
+function makeSpec(
   width: number,
-  height: number,
   perCapita: boolean,
   preferHcdData: boolean,
   grouping: string,
   isWide: boolean
-): TopLevelSpec {
+): Spec {
   const plotWidth = Math.min(width * 0.92, 936)
+  const plotHeight = 0.75 * plotWidth
 
   const yField = perCapita ? "total_units_per_capita_per_1000" : "total_units"
   const yTitle = perCapita
     ? "Units permitted per 1000 residents per year"
     : "Units permitted per year"
+  const yTickCount = perCapita ? 10 : { signal: "ceil(height / 40)" }
 
-  const transforms: Transform[] = []
+  const yearFormatFn = {
+    five_years: "yearRangeAllFormat",
+    none: "yearFormat",
+  }[grouping]
+
+  const transforms: Transforms[] = []
   if (preferHcdData) {
     // We don't have value data in the HCD dataset, so only do the substitution for buildings and units.
     for (const type of ["bldgs", "units"]) {
       for (const suffix of ["", "_per_capita"]) {
         const prefix = `total_${type}`
         transforms.push({
-          calculate: `datum['${prefix}_hcd${suffix}'] || datum['${prefix}${suffix}'] || 0`,
+          type: "formula",
+          expr: `datum['${prefix}_hcd${suffix}'] || datum['${prefix}${suffix}'] || 0`,
           as: `${prefix}${suffix}`,
         })
       }
     }
   }
   transforms.push(
-    ...[
+    {
+      type: "formula",
+      expr: "1000 * datum['total_units_per_capita']",
+      as: "total_units_per_capita_per_1000",
+    },
+    // Look up "binned_year" for each year.
+    // i.e. if grouping == "five_years", the middle year of the 5-year range,
+    // if grouping == "none", the year itself.
+    {
+      type: "lookup",
+      from: "year_buckets",
+      key: "year",
+      fields: ["year"],
+      values: ["binned_year"],
+      default: MAX_YEAR,
+    },
+    {
+      type: "aggregate",
+      groupby: ["name", "binned_year"],
+      ops: ["mean"],
+      fields: [yField],
+      as: ["y_value"],
+    }
+  )
+
+  const color = { scale: "color", field: "name" }
+  const x = { scale: "x", field: "binned_year" }
+  const y = { scale: "y", field: "y_value" }
+  const tooltip = {
+    signal: `{
+      "binned_year": ${yearFormatFn}(datum.binned_year),
+      "Mean of ${yField}": format(datum.y_value, ""),
+      "name": datum.name
+    }`,
+  }
+
+  // Upward shifts (in pixels) to try when a label doesn't fit at its ideal position.
+  const labelShifts = Array.from({ length: Math.ceil(plotHeight) }, (_, i) => i)
+
+  return {
+    $schema: "https://vega.github.io/schema/vega/v5.json",
+    width: plotWidth,
+    height: plotHeight,
+    autosize: { type: "fit", contains: "padding" },
+    background: "white",
+    padding: 5,
+    style: "cell",
+    usermeta: { embedOptions: { renderer: "svg" } },
+    data: [
+      { name: "table" },
+      { name: "year_buckets", values: makeYearBuckets(grouping) },
+      { name: "binned", source: "table", transform: transforms },
       {
-        calculate: "1000 * datum['total_units_per_capita']",
-        as: "total_units_per_capita_per_1000",
+        name: "points",
+        source: "binned",
+        transform: [{ type: "filter", expr: "isValid(datum.y_value)" }],
       },
-      // Look up "binned_year" for each year.
-      // i.e. if grouping == "five_years", the middle year of the 5-year range,
-      // if grouping == "none", the year itself.
       {
-        lookup: "year",
+        name: "last_points",
+        source: "points",
+        transform: [
+          {
+            type: "window",
+            groupby: ["name"],
+            sort: { field: "binned_year", order: "descending" },
+            ops: ["row_number"],
+            as: ["rank"],
+          },
+          { type: "filter", expr: "datum.rank === 1" },
+        ],
+      },
+    ],
+    scales: [
+      {
+        name: "x",
+        type: "linear",
+        domain: { data: "binned", field: "binned_year" },
+        range: [0, { signal: "width" }],
+        nice: false,
+        zero: false,
+      },
+      {
+        name: "y",
+        type: "linear",
+        // TODO make this configurable
+        domain: perCapita ? [0, 20] : { data: "points", field: "y_value" },
+        range: [{ signal: "height" }, 0],
+        nice: !perCapita,
+        zero: true,
+      },
+      {
+        name: "color",
+        type: "ordinal",
+        domain: { data: "binned", field: "name", sort: true },
+        range: "category",
+      },
+    ],
+    axes: [
+      // Grid lines only
+      {
+        scale: "y",
+        orient: "left",
+        gridScale: "x",
+        grid: true,
+        tickCount: yTickCount,
+        domain: false,
+        labels: false,
+        ticks: false,
+        aria: false,
+        maxExtent: 0,
+        minExtent: 0,
+        zindex: 0,
+      },
+      {
+        scale: "x",
+        orient: "bottom",
+        title: "Year",
+        grid: false,
+        values: getYearTickValues(grouping) ?? undefined,
+        tickCount: { signal: "ceil(width / 40)" },
+        labelOverlap: isWide ? "greedy" : false,
+        labelAngle: isWide ? 0 : 45,
+        labelAlign: isWide ? undefined : "left",
+        labelBaseline: "top",
+        labelFlush: isWide,
+        encode: {
+          labels: {
+            update: { text: { signal: `${yearFormatFn}(datum.value)` } },
+          },
+        },
+        zindex: 0,
+      },
+      {
+        scale: "y",
+        orient: "left",
+        title: yTitle,
+        grid: false,
+        tickCount: yTickCount,
+        titleFontSize: 13,
+        labelFontSize: 14,
+        labelOverlap: true,
+        titleAngle: 0,
+        titleX: -50,
+        titleY: -13,
+        titleAlign: "left",
+        zindex: 0,
+      },
+    ],
+    marks: [
+      {
+        type: "group",
         from: {
-          data: {
-            values: makeYearBuckets(grouping),
-            format: {
-              parse: {
-                year: "number",
-                binned_year: "number",
+          facet: { name: "place_series", data: "binned", groupby: "name" },
+        },
+        encode: {
+          update: {
+            width: { field: { group: "width" } },
+            height: { field: { group: "height" } },
+          },
+        },
+        marks: [
+          {
+            type: "line",
+            style: "line",
+            clip: true,
+            from: { data: "place_series" },
+            sort: { field: "datum.binned_year" },
+            encode: {
+              update: {
+                x,
+                y,
+                stroke: color,
+                defined: { signal: "isValid(datum.y_value)" },
+                tooltip,
               },
             },
           },
-          key: "year",
-          fields: ["binned_year"],
-        },
-        default: MAX_YEAR,
+        ],
       },
-    ]
-  )
-
-  return {
-    width: plotWidth,
-    height: 0.75 * plotWidth,
-    autosize: {
-      type: "fit",
-      contains: "padding",
-    },
-    transform: transforms,
-    encoding: {
-      x: {
-        field: "binned_year",
-        type: "quantitative",
-        axis: {
-          title: "Year",
-          grid: false,
-          formatType: {
-            five_years: "yearRangeAllFormat",
-            none: "yearFormat",
-          }[grouping],
-          values: getYearTickValues(grouping),
-          labelOverlap: isWide ? "greedy" : false,
-          labelAngle: isWide ? 0 : 45,
-        },
-        scale: { nice: false },
-      },
-      y: {
-        field: yField,
-        type: "quantitative",
-        aggregate: "mean",
-        axis: {
-          title: yTitle,
-          titleFontSize: 13,
-          labelFontSize: 14,
-          titleAngle: 0,
-          titleX: -50,
-          titleY: -13,
-          titleAlign: "left",
-          tickCount: perCapita ? 10 : null,
-        },
-        scale: {
-          domain: perCapita ? [0, 20] : null, // TODO make this configurable
-        },
-      },
-      color: { field: "name", type: "nominal", legend: null },
-    },
-    data: { name: "table" }, // note: vega-lite data attribute is a plain object instead of an array
-    usermeta: { embedOptions: { renderer: "svg" } },
-    layer: [
       {
-        mark: {
-          type: "line",
-          clip: true,
-          point: true,
-          tooltip: true,
-        },
-        encoding: {
-          x: { field: "binned_year" },
-          y: { field: yField },
+        type: "symbol",
+        style: "point",
+        clip: true,
+        from: { data: "points" },
+        encode: { update: { x, y, fill: color, tooltip } },
+      },
+      // Invisible text at each label's ideal position, next to the last point.
+      // It anchors the visible labels below, and since it doesn't depend on
+      // their layout, it lets autosize reserve space for them on the right.
+      {
+        name: "label_anchors",
+        type: "text",
+        from: { data: "last_points" },
+        interactive: false,
+        aria: false,
+        encode: {
+          update: {
+            x: { ...x, offset: 6 },
+            // Keep labels of places that are above the top of the plot in view
+            y: { signal: "max(0, scale('y', datum.y_value))" },
+            text: { field: "name" },
+            align: { value: "left" },
+            baseline: { value: "middle" },
+            opacity: { value: 0 },
+          },
         },
       },
       {
-        mark: "text",
-        encoding: {
-          x: { aggregate: "max", field: "binned_year" },
-          y: { aggregate: { argmax: "binned_year" }, field: yField },
-          text: { aggregate: { argmax: "binned_year" }, field: "name" },
+        type: "text",
+        from: { data: "label_anchors" },
+        encode: {
+          update: {
+            text: { field: "text" },
+            fill: { scale: "color", field: "datum.name" },
+          },
         },
+        transform: [
+          {
+            type: "label",
+            // The label transform skips labels whose anchor starts outside of
+            // this size, so include the strip where our anchors start.
+            size: { signal: "[width + 20, height]" },
+            // Place labels from bottom to top, moving each one up until it's
+            // clear of those below it. This keeps labels in the same vertical
+            // order as their points, and off of the x-axis.
+            sort: { field: "datum.y", order: "descending" },
+            // "bottom" with a negative offset is inside the anchor's bottom
+            // edge, so increasingly negative offsets slide the label upward.
+            anchor: ["middle", ...labelShifts.map(() => "bottom" as const)],
+            offset: [0, ...labelShifts.map((shift) => -(shift + 1))],
+            padding: null, // let labels extend past the edge of the plot
+            avoidBaseMark: false,
+          },
+        ],
       },
     ],
-    config: {
-      customFormatTypes: true,
-      text: {
-        align: "left",
-        dx: 3,
-        dy: 1,
-      },
-    },
   }
 }
 
@@ -453,11 +589,10 @@ export default function Home(): JSX.Element {
 
         <div className="w-full flex flex-row">
           <ContainerDimensions>
-            {({ width, height }) => (
-              <VegaLite
-                spec={spec(
+            {({ width }) => (
+              <Vega
+                spec={makeSpec(
                   width,
-                  height,
                   perCapita,
                   preferHcdData,
                   grouping,
